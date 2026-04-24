@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Billing Sewa Internet — 4 Unit</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/geist@1.0.0/dist/fonts/geist-sans/style.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: { extend: { fontFamily: { sans: ['Geist Sans','sans-serif'] } } }
+        }
+    </script>
+    <style>
+        ::selection { background: rgba(59,130,246,0.3); color: #fff; }
+
+        .blob { position:absolute; border-radius:50%; filter:blur(90px); opacity:.4; animation:blobM 12s ease-in-out infinite; pointer-events:none; }
+        .blob-2 { animation-delay:-4s; animation-duration:15s; }
+        @keyframes blobM {
+            0%,100%{transform:translate(0,0) scale(1)}
+            25%{transform:translate(30px,-50px) scale(1.15)}
+            50%{transform:translate(-25px,35px) scale(.9)}
+            75%{transform:translate(45px,15px) scale(1.08)}
+        }
+
+        .pulse-green { animation: pGreen 2s ease-in-out infinite; }
+        @keyframes pGreen { 0%,100%{box-shadow:0 0 0 0 rgba(34,197,94,.4)} 50%{box-shadow:0 0 0 10px rgba(34,197,94,0)} }
+        .pulse-red { animation: pRed 1.5s ease-in-out infinite; }
+        @keyframes pRed { 0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.4)} 50%{box-shadow:0 0 0 10px rgba(239,68,68,0)} }
+
+        .timer-display {
+            font-variant-numeric: tabular-nums;
+            font-feature-settings: "tnum";
+            letter-spacing: 0.05em;
+        }
+
+        .card-unit { transition: all .4s cubic-bezier(.2,.8,.2,1); }
+        .card-unit:hover { transform: translateY(-4px); }
+
+        .btn-action { transition: all .25s ease; }
+        .btn-action:active { transform: scale(0.95); }
+
+        .slide-in { animation: slideIn .4s cubic-bezier(.2,.8,.2,1) forwards; }
+        @keyframes slideIn { from{opacity:0;transform:translateY(-10px)} to{opacity:1;transform:translateY(0)} }
+
+        .toast { animation: tIn .35s ease forwards; }
+        .toast-out { animation: tOut .25s ease forwards; }
+        @keyframes tIn { from{opacity:0;transform:translateX(40px)} to{opacity:1;transform:translateX(0)} }
+        @keyframes tOut { from{opacity:1;transform:translateX(0)} to{opacity:0;transform:translateX(40px)} }
+
+        .grid-bg {
+            background-image: linear-gradient(rgba(59,130,246,0.03) 1px, transparent 1px),
+                              linear-gradient(90deg, rgba(59,130,246,0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+        }
+
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type="number"] { -moz-appearance: textfield; }
+
+        .history-row { animation: slideIn .3s ease forwards; }
+
+        @media (max-width: 768px) {
+            .timer-display { font-size: 1.75rem !important; }
+        }
+    </style>
+</head>
+<body class="font-sans antialiased min-h-screen text-white grid-bg overflow-x-hidden"
+      style="background: linear-gradient(160deg, #020617 0%, #0f172a 30%, #1e1b4b 60%, #0c0a1a 100%);">
+
+    <!-- Blobs -->
+    <div class="blob w-[500px] h-[500px] bg-blue-600/20 top-0 -left-40 fixed"></div>
+    <div class="blob blob-2 w-[400px] h-[400px] bg-violet-600/15 bottom-0 right-0 fixed"></div>
+
+    <!-- Toast Container -->
+    <div id="toastBox" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ===== HEADER ===== -->
+    <header class="relative z-10 border-b border-white/[0.06] bg-white/[0.02] backdrop-blur-xl">
+        <div class="max-w-screen-2xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-500 to-violet-600 flex items-center justify-center shadow-lg shadow-blue-500/25">
+                    <iconify-icon icon="lucide:monitor" class="text-white text-xl"></iconify-icon>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold tracking-tight">Billing Sewa Internet</h1>
+                    <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-blue-400/70">4 Unit Komputer</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3 flex-wrap">
+                <!-- Status overview -->
+                <div class="flex items-center gap-4 mr-2">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-green-500 pulse-green"></span>
+                        <span class="text-[11px] font-medium text-white/50" id="availCount">4 Tersedia</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-red-500 pulse-red"></span>
+                        <span class="text-[11px] font-medium text-white/50" id="occCount">0 Terpakai</span>
+                    </div>
+                </div>
+
+                <!-- Rate Setting -->
+                <div class="flex items-center gap-2 bg-white/5 border border-white/10 rounded-xl px-3 py-2">
+                    <iconify-icon icon="lucide:tag" class="text-yellow-400 text-sm"></iconify-icon>
+                    <span class="text-[11px] text-white/50">Rp</span>
+                    <input type="number" id="rateInput" value="5000" min="0" step="500"
+                           class="w-16 bg-transparent text-sm font-bold text-yellow-400 outline-none text-center">
+                    <span class="text-[11px] text-white/50">/jam</span>
+                </div>
+
+                <!-- Reset All -->
+                <button onclick="resetAll()" class="btn-action flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/5 border border-white/10 hover:bg-red-500/10 hover:border-red-500/30 hover:text-red-400 text-white/40 text-[11px] font-bold uppercase tracking-widest transition-all duration-300">
+                    <iconify-icon icon="lucide:rotate-ccw" class="text-sm"></iconify-icon>
+                    <span class="hidden sm:inline">Reset</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ===== MAIN ===== -->
+    <main class="relative z-10 max-w-screen-2xl mx-auto px-4 sm:px-6 py-6 lg:py-8">
+
+        <!-- Unit Cards Grid -->
+        <div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-5 lg:gap-6 mb-8">
+
+            <!-- Unit cards will be generated by JS -->
+            <div id="unitGrid"></div>
+
+        </div>
+
+        <!-- Bottom Section: Summary + History -->
+        <div class="grid lg:grid-cols-3 gap-5 lg:gap-6">
+
+            <!-- Summary Panel -->
+            <div class="lg:col-span-1">
+                <div class="rounded-2xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-md p-6 h-full">
+                    <div class="flex items-center gap-2 mb-6">
+                        <iconify-icon icon="lucide:bar-chart-3" class="text-blue-400"></iconify-icon>
+                        <h2 class="text-sm font-bold uppercase tracking-widest text-white/70">Ringkasan Hari Ini</h2>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div class="p-4 rounded-xl bg-blue-500/5 border border-blue-500/10">
+                            <p class="text-[10px] font-bold uppercase tracking-widest text-blue-400/60 mb-1">Total Pendapatan</p>
+                            <p class="text-2xl font-bold text-blue-400 timer-display" id="totalRevenue">Rp 0</p>
+                        </div>
+
+                        <div class="p-4 rounded-xl bg-green-500/5 border border-green-500/10">
+                            <p class="text-[10px] font-bold uppercase tracking-widest text-green-400/60 mb-1">Transaksi Selesai</p>
+                            <p class="text-2xl font-bold text-green-400 timer-display" id="totalTx">0</p>
+                        </div>
+
+                        <div class="p-4 rounded-xl bg-violet-500/5 border border-violet-500/10">
+                            <p class="text-[10px] font-bold uppercase tracking-widest text-violet-400/60 mb-1">Sedang Berjalan</p>
+                            <p class="text-2xl font-bold text-violet-400 timer-display" id="activeNow">0</p>
+                        </div>
+
+                        <div class="p-4 rounded-xl bg-orange-500/5 border border-orange-500/10">
+                            <p class="text-[10px] font-bold uppercase tracking-widest text-orange-400/60 mb-1">Total Waktu Sewa</p>
+                            <p class="text-2xl font-bold text-orange-400 timer-display" id="totalTime">00:00:00</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- History Panel -->
+            <div class="lg:col-span-2">
+                <div class="rounded-2xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-md p-6 h-full flex flex-col">
+                    <div class="flex items-center justify-between mb-6">
+                        <div class="flex items-center gap-2">
+                            <iconify-icon icon="lucide:clock" class="text-violet-400"></iconify-icon>
+                            <h2 class="text-sm font-bold uppercase tracking-widest text-white/70">Riwayat Transaksi</h2>
+                        </div>
+                        <button onclick="clearHistory()" class="btn-action text-[10px] font-bold uppercase tracking-widest text-white/30 hover:text-red-400 transition-colors px-3 py-1.5 rounded-lg hover:bg-red-500/10">
+                            Hapus Semua
+                        </button>
+                    </div>
+
+                    <div class="flex-1 overflow-y-auto max-h-[400px] pr-1" id="historyList" style="scrollbar-width:thin; scrollbar-color: rgba(255,255,255,0.1) transparent;">
+                        <!-- Empty state -->
+                        <div id="emptyState" class="flex flex-col items-center justify-center h-full text-center py-12">
+                            <iconify-icon icon="lucide:inbox" class="text-4xl text-white/10 mb-4"></iconify-icon>
+                            <p class="text-sm text-white/20">Belum ada transaksi</p>
+                            <p class="text-xs text-white/10 mt-1">Mulai sewa komputer untuk melihat riwayat</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- ===== FOOTER ===== -->
+    <footer class="relative z-10 border-t border-white/[0.04] mt-8">
+        <div class="max-w-screen-2xl mx-auto px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <p class="text-[11px] text-white/15">Billing Sewa Internet v1.0 — 4 Unit Komputer</p>
+            <p class="text-[11px] text-white/15" id="clockDisplay"></p>
+        </div>
+    </footer>
+
+    <!-- ===== JAVASCRIPT ===== -->
+    <script>
+        // ============ CONFIG ============
+        const UNIT_COUNT = 4;
+        const UNIT_COLORS = [
+            { from: 'from-blue-500', to: 'to-cyan-500', bg: 'bg-blue-500', border: 'border-blue-500/20', text: 'text-blue-400', glow: 'shadow-blue-500/25', light: 'bg-blue-400' },
+            { from: 'from-violet-500', to: 'to-purple-500', bg: 'bg-violet-500', border: 'border-violet-500/20', text: 'text-violet-400', glow: 'shadow-violet-500/25', light: 'bg-violet-400' },
+            { from: 'from-pink-500', to: 'to-rose-500', bg: 'bg-pink-500', border: 'border-pink-500/20', text: 'text-pink-400', glow: 'shadow-pink-500/25', light: 'bg-pink-400' },
+            { from: 'from-emerald-500', to: 'to-teal-500', bg: 'bg-emerald-500', border: 'border-emerald-500/20', text: 'text-emerald-400', glow: 'shadow-emerald-500/25', light: 'bg-emerald-400' },
+        ];
+
+        // ============ STATE ============
+        let units = [];
+        let history = [];
+        let totalRevenueVal = 0;
+        let totalTxVal = 0;
+        let totalTimeSeconds = 0;
+
+        // Initialize units
+        for (let i = 0; i < UNIT_COUNT; i++) {
+            units.push({
+                id: i + 1,
+                name: `PC ${String(i + 1).padStart(2, '0')}`,
+                status: 'available', // available | running
+                startTime: null,
+                elapsed: 0, // seconds
+                timer: null,
+                cost: 0,
+                color: UNIT_COLORS[i]
+            });
+        }
+
+        // ============ RENDER ============
+        function renderUnits() {
+            const grid = document.getElementById('unitGrid');
+            grid.className = 'contents';
+            grid.innerHTML = '';
+
+            units.forEach((unit, idx) => {
+                const isRunning = unit.status === 'running';
+                const c = unit.color;
+                const hours = Math.floor(unit.elapsed / 3600);
+                const mins = Math.floor((unit.elapsed % 3600) / 60);
+                const secs = unit.elapsed % 60;
+                const timeStr = `${String(hours).padStart(2,'0')}:${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}`;
+                const rate = getRate();
+                const costVal = Math.ceil((unit.elapsed / 3600) * rate);
+
+                const card = document.createElement('div');
+                card.className = `card-unit rounded-2xl border ${isRunning ? c.border : 'border-white/[0.06]'} ${isRunning ? 'bg-white/[0.04]' : 'bg-white/[0.02]'} backdrop-blur-md overflow-hidden`;
+                card.innerHTML = `
+                    <!-- Top Color Bar -->
+                    <div class="h-1 ${isRunning ? `bg-gradient-to-r ${c.from} ${c.to}` : 'bg-white/[0.06]'} transition-all duration-500"></div>
+
+                    <div class="p-5 lg:p-6">
+                        <!-- Header -->
+                        <div class="flex items-center justify-between mb-5">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-xl ${isRunning ? `bg-gradient-to-br ${c.from} ${c.to} shadow-lg ${c.glow}` : 'bg-white/5 border border-white/10'} flex items-center justify-center transition-all duration-500">
+                                    <iconify-icon icon="lucide:monitor" class="${isRunning ? 'text-white' : 'text-white/30'} text-lg transition-colors duration-500"></iconify-icon>
+                                </div>
+                                <div>
+                                    <h3 class="text-base font-bold tracking-tight">${unit.name}</h3>
+                                    <div class="flex items-center gap-1.5 mt-0.5">
+                                        <span class="w-1.5 h-1.5 rounded-full ${isRunning ? `${c.light} pulse-red` : 'bg-green-500 pulse-green'}"></span>
+                                        <span class="text-[10px] font-bold uppercase tracking-widest ${isRunning ? c.text : 'text-green-400/70'}">${isRunning ? 'Sedang Digunakan' : 'Tersedia'}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            ${isRunning ? `<span class="text-[9px] font-bold uppercase tracking-widest px-2 py-1 rounded-lg ${c.bg}/10 ${c.text} border ${c.border}">${timeStr}</span>` : ''}
+                        </div>
+
+                        <!-- Timer Display -->
+                        <div class="text-center py-4 mb-5 rounded-xl ${isRunning ? `bg-gradient-to-br ${c.from}/5 ${c.to}/5 border ${c.border}` : 'bg-white/[0.02] border border-white/[0.04]'} transition-all duration-500">
+                            <p class="timer-display text-4xl lg:text-5xl font-bold ${isRunning ? c.text : 'text-white/15'} transition-colors duration-500">${timeStr}</p>
+                            ${isRunning ? `<p class="text-[10px] font-bold uppercase tracking-widest ${c.text}/50 mt-1">Jam : Menit : Detik</p>` : `<p class="text-[10px] text-white/10 mt-1 uppercase tracking-widest">Menunggu Pelanggan</p>`}
+                        </div>
+
+                        <!-- Cost -->
+                        <div class="flex items-center justify-between mb-5 px-1">
+                            <span class="text-[10px] font-bold uppercase tracking-widest text-white/30">Biaya</span>
+                            <span class="text-xl font-bold ${isRunning ? 'text-yellow-400' : 'text-white/10'} timer-display transition-colors duration-500">Rp ${isRunning ? costVal.toLocaleString('id-ID') : '0'}</span>
+                        </div>
+
+                        <!-- Actions -->
+                        <div class="flex gap-2">
+                            ${isRunning ? `
+                                <button onclick="stopUnit(${unit.id})" class="btn-action flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-red-500 to-rose-500 text-white text-[11px] font-bold uppercase tracking-widest shadow-lg shadow-red-500/20 hover:shadow-red-500/40 hover:-translate-y-0.5 transition-all duration-300">
+                                    <iconify-icon icon="lucide:square" class="text-xs"></iconify-icon> Stop
+                                </button>
+                            ` : `
+                                <button onclick="startUnit(${unit.id})" class="btn-action flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r ${c.from} ${c.to} text-white text-[11px] font-bold uppercase tracking-widest shadow-lg ${c.glow} hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300">
+                                    <iconify-icon icon="lucide:play" class="text-xs"></iconify-icon> Mulai
+                                </button>
+                            `}
+                        </div>
+
+                        <!-- Start time info -->
+                        ${isRunning ? `
+                            <div class="mt-4 pt-3 border-t border-white/[0.04] flex items-center justify-between">
+                                <span class="text-[10px] text-white/20">Mulai: ${formatTime(unit.startTime)}</span>
+                                <span class="text-[10px] text-white/20">Rp ${rate.toLocaleString('id-ID')}/jam</span>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        // ============ ACTIONS ============
+        function startUnit(id) {
+            const unit = units.find(u => u.id === id);
+            if (!unit || unit.status === 'running') return;
+
+            unit.status = 'running';
+            unit.startTime = new Date();
+            unit.elapsed = 0;
+            unit.cost = 0;
+
+            unit.timer = setInterval(() => {
+                unit.elapsed++;
+                unit.cost = Math.ceil((unit.elapsed / 3600) * getRate());
+                renderUnits();
+                updateSummary();
+            }, 1000);
+
+            showToast(`${unit.name} dimulai!`, 'green', unit.color.light);
+            renderUnits();
+            updateSummary();
+        }
+
+        function stopUnit(id) {
+            const unit = units.find(u => u.id === id);
+            if (!unit || unit.status !== 'running') return;
+
+            clearInterval(unit.timer);
+            unit.timer = null;
+
+            const rate = getRate();
+            const finalCost = Math.ceil((unit.elapsed / 3600) * rate);
+
+            // Add to history
+            const tx = {
+                id: Date.now(),
+                unit: unit.name,
+                startTime: formatTime(unit.startTime),
+                endTime: formatTime(new Date()),
+                duration: formatDuration(unit.elapsed),
+                cost: finalCost,
+                color: unit.color
+            };
+            history.unshift(tx);
+
+            // Update totals
+            totalRevenueVal += finalCost;
+            totalTxVal++;
+            totalTimeSeconds += unit.elapsed;
+
+            showToast(`${unit.name} selesai — Rp ${finalCost.toLocaleString('id-ID')}`, 'yellow', unit.color.light);
+
+            // Reset unit
+            unit.status = 'available';
+            unit.startTime = null;
+            unit.elapsed = 0;
+            unit.cost = 0;
+
+            renderUnits();
+            renderHistory();
+            updateSummary();
+        }
+
+        function resetUnit(id) {
+            const unit = units.find(u => u.id === id);
+            if (!unit) return;
+            if (unit.status === 'running') {
+                clearInterval(unit.timer);
+                unit.timer = null;
+            }
+            unit.status = 'available';
+            unit.startTime = null;
+            unit.elapsed = 0;
+            unit.cost = 0;
+            renderUnits();
+            updateSummary();
+        }
+
+        function resetAll() {
+            // Stop all running
+            units.forEach(u => {
+                if (u.status === 'running') {
+                    clearInterval(u.timer);
+                    u.timer = null;
+                    u.status = 'available';
+                    u.startTime = null;
+                    u.elapsed = 0;
+                    u.cost = 0;
+                }
+            });
+            totalRevenueVal = 0;
+            totalTxVal = 0;
+            totalTimeSeconds = 0;
+            history = [];
+            renderUnits();
+            renderHistory();
+            updateSummary();
+            showToast('Semua data berhasil direset!', 'red');
+        }
+
+        function clearHistory() {
+            history = [];
+            renderHistory();
+            showToast('Riwayat dihapus', 'red');
+        }
+
+        // ============ HELPERS ============
+        function getRate() {
+            const val = parseInt(document.getElementById('rateInput').value) || 5000;
+            return Math.max(0, val);
+        }
+
+        function formatTime(date) {
+            if (!date) return '-';
+            return date.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        }
+
+        function formatDuration(totalSec) {
+            const h = Math.floor(totalSec / 3600);
+            const m = Math.floor((totalSec % 3600) / 60);
+            const s = totalSec % 60;
+            if (h > 0) return `${h} jam ${m} menit ${s} detik`;
+            if (m > 0) return `${m} menit ${s} detik`;
+            return `${s} detik`;
+        }
+
+        function updateSummary() {
+            const avail = units.filter(u => u.status === 'available').length;
+            const occ = units.filter(u => u.status === 'running').length;
+
+            document.getElementById('availCount').textContent = `${avail} Tersedia`;
+            document.getElementById('occCount').textContent = `${occ} Terpakai`;
+            document.getElementById('totalRevenue').textContent = `Rp ${totalRevenueVal.toLocaleString('id-ID')}`;
+            document.getElementById('totalTx').textContent = totalTxVal;
+            document.getElementById('activeNow').textContent = occ;
+
+            const th = Math.floor(totalTimeSeconds / 3600);
+            const tm = Math.floor((totalTimeSeconds % 3600) / 60);
+            const ts = totalTimeSeconds % 60;
+            document.getElementById('totalTime').textContent = `${String(th).padStart(2,'0')}:${String(tm).padStart(2,'0')}:${String(ts).padStart(2,'0')}`;
+        }
+
+        function renderHistory() {
+            const list = document.getElementById('historyList');
+            const empty = document.getElementById('emptyState');
+
+            if (history.length === 0) {
+                list.innerHTML = '';
+                list.appendChild(createEmptyState());
+                return;
+            }
+
+            list.innerHTML = '';
+            history.forEach((tx, i) => {
+                const row = document.createElement('div');
+                row.className = `history-row flex items-center gap-4 p-4 rounded-xl ${i === 0 ? 'bg-white/[0.04] border border-white/[0.06]' : 'bg-transparent border border-transparent hover:bg-white/[0.02]'} transition-all duration-300 mb-2`;
+                row.style.animationDelay = `${i * 0.05}s`;
+                row.innerHTML = `
+                    <div class="w-9 h-9 rounded-lg bg-gradient-to-br ${tx.color.from} ${tx.color.to} flex items-center justify-center flex-shrink-0 shadow-lg ${tx.color.glow}">
+                        <iconify-icon icon="lucide:monitor" class="text-white text-sm"></iconify-icon>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center gap-2 mb-0.5">
+                            <span class="text-sm font-bold">${tx.unit}</span>
+                            ${i === 0 ? '<span class="text-[8px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded bg-yellow-500/20 text-yellow-400">Baru</span>' : ''}
+                        </div>
+                        <p class="text-[11px] text-white/30 truncate">${tx.startTime} → ${tx.endTime} · ${tx.duration}</p>
+                    </div>
+                    <div class="text-right flex-shrink-0">
+                        <p class="text-sm font-bold text-yellow-400">Rp ${tx.cost.toLocaleString('id-ID')}</p>
+                    </div>
+                `;
+                list.appendChild(row);
+            });
+        }
+
+        function createEmptyState() {
+            const div = document.createElement('div');
+            div.id = 'emptyState';
+            div.className = 'flex flex-col items-center justify-center h-full text-center py-12';
+            div.innerHTML = `
+                <iconify-icon icon="lucide:inbox" class="text-4xl text-white/10 mb-4"></iconify-icon>
+                <p class="text-sm text-white/20">Belum ada transaksi</p>
+                <p class="text-xs text-white/10 mt-1">Mulai sewa komputer untuk melihat riwayat</p>
+            `;
+            return div;
+        }
+
+        // ============ TOAST ============
+        function showToast(message, type = 'blue', dotColor = 'bg-blue-400') {
+            const box = document.getElementById('toastBox');
+            const t = document.createElement('div');
+            const borderMap = { green: 'border-green-500/30', yellow: 'border-yellow-500/30', red: 'border-red-500/30', blue: 'border-blue-500/30' };
+            const bgMap = { green: 'from-green-500/10 to-emerald-500/5', yellow: 'from-yellow-500/10 to-orange-500/5', red: 'from-red-500/10 to-rose-500/5', blue: 'from-blue-500/10 to-cyan-500/5' };
+            t.className = `toast pointer-events-auto flex items-center gap-3 px-5 py-3 rounded-xl border ${borderMap[type]} bg-gradient-to-r ${bgMap[type]} backdrop-blur-xl shadow-xl max-w-sm`;
+            t.innerHTML = `<span class="w-2 h-2 rounded-full ${dotColor} flex-shrink-0"></span><span class="text-sm font-medium text-white/80">${message}</span>`;
+            box.appendChild(t);
+            setTimeout(() => { t.classList.add('toast-out'); setTimeout(() => t.remove(), 250); }, 3000);
+        }
+
+        // ============ CLOCK ============
+        function updateClock() {
+            const now = new Date();
+            const opts = { weekday:'long', year:'numeric', month:'long', day:'numeric', hour:'2-digit', minute:'2-digit', second:'2-digit' };
+            document.getElementById('clockDisplay').textContent = now.toLocaleDateString('id-ID', opts);
+        }
+
+        // ============ RATE CHANGE LISTENER ============
+        document.getElementById('rateInput').addEventListener('input', () => {
+            renderUnits();
+        });
+
+        // ============ INIT ============
+        renderUnits();
+        renderHistory();
+        updateSummary();
+        updateClock();
+        setInterval(updateClock, 1000);
+    </script>
+</body>
+</html>
